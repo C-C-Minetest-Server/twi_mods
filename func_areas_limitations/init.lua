@@ -67,6 +67,8 @@ local function is_in_public_farm(pos)
         or func_areas.is_in_func_area(pos, 2611) -- Groma PF, Zone 1 (Wheat)
         or func_areas.is_in_func_area(pos, 2612) -- Groma PF, Zone 2 (Onion)
         or func_areas.is_in_func_area(pos, 2613) -- Groma PF, Zone 3 (Cotton)
+        or func_areas.is_in_func_area(pos, 2255) -- Solatio PF, 2W Farm Road
+        or func_areas.is_in_func_area(pos, 3132) -- Solatio PF, 3-4N Primo Avenue
 end
 
 local old_is_protected = core.is_protected
