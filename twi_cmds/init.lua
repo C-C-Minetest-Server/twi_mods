@@ -12,7 +12,7 @@ tips.register_tips("twi_cmds:basic_settime",
 
 local chat_send_all = core.global_exists("beerchat") and beerchat.chat_send_all or core.chat_send_all
 
-function do_settime_cmd(name, time_desc, time_value, time_sound)
+function do_settime_cmd(name, param, time_desc, time_value, time_sound, reason_mandatory)
     local now = os.time()
     if cooldowns_expire[name] and now < cooldowns_expire[name] then
         return false, S("Be patient! Try this command again in @1 seconds.", cooldowns_expire[name] - now)
@@ -23,13 +23,24 @@ function do_settime_cmd(name, time_desc, time_value, time_sound)
         return false, S("Be patient!")
     end
 
+    param = string.trim(param or "")
+    if reason_mandatory and param == "" then
+        return false, S("Please give a reason for making it @1. Usage: /@2 <reason>", time_desc, time_desc)
+    end
+
     cooldowns_expire[name] = now + 60
 
     core.set_timeofday(time_value)
     core.sound_play(time_sound, { gain = 1.0 })
 
-    core.log("action", name .. " set time to " .. time_desc)
-    chat_send_all("*** " .. S("@1 set time to @2.", name, time_desc))
+    core.log("action",
+        name .. " set time to " .. time_desc .. (param == "" and " with no reason." or (". Reason: " .. param)))
+
+    if param == "" then
+        chat_send_all("*** " .. S("@1 set time to @2.", name, time_desc))
+    else
+        chat_send_all("*** " .. S("@1 set time to @2. Reason: @3", name, time_desc, param))
+    end
 
     for _, player in ipairs(core.get_connected_players()) do
         local pname = player:get_player_name()
@@ -45,17 +56,20 @@ end
 
 core.register_chatcommand("day", {
     privs = { basic_settime = true },
+    params = S("[<reason>]"),
     description = S("Set time to day"),
-    func = function(name)
-        return do_settime_cmd(name, "day", 0.3125, "ui_morning")
+    func = function(name, param)
+        return do_settime_cmd(name, param, "day", 0.3125, "ui_morning")
     end,
 })
 
 core.register_chatcommand("night", {
     privs = { basic_settime = true },
+    params = S("[<reason>]"),
     description = S("Set time to night"),
-    func = function(name)
-        return do_settime_cmd(name, "night", 0.8958, "ui_owl")
+    func = function(name, param)
+        local reason_mandatory = #core.get_connected_players() > 1
+        return do_settime_cmd(name, param, "night", 0.8958, "ui_owl", reason_mandatory)
     end,
 })
 
