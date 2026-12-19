@@ -137,10 +137,6 @@ spawn.register_on_spawn(function(player, is_new)
 
     local def = locations[spawn_choice]
 
-    if is_new then
-        core.after(0, core.chat_send_all, "*** " .. S("@1 spawns at @2.", name, def.name))
-    end
-
     player:set_pos(def.pos)
     player:set_look_horizontal(def.yaw)
 
@@ -148,6 +144,7 @@ spawn.register_on_spawn(function(player, is_new)
     background_music.decide_and_play(player, true)
 
     if is_new and #spawn_candidates > 1 then
+        core.after(0, core.chat_send_all, "*** " .. S("@1 spawns at @2.", name, def.name))
         core.after(1, delayed_message, name, spawn_choice)
     end
 
