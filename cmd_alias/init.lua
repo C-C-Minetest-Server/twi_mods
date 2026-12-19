@@ -39,6 +39,7 @@ local cmd_alias = {
     pt        = "protect",
     ["?"]     = "tutorial",
     gh        = "grapehills",
+    sol       = "solatio",
 
     h         = "home",
     sh        = "sethome",

@@ -37,6 +37,12 @@ local locations = {
         yaw = 3 * math.pi / 2,
         newplayers_spawn = true,
     },
+    solatio = {
+        name = S("Solatio"),
+        pos = vector.new(-4955, 30, -251),
+        yaw = 0,
+        newplayers_spawn = false,
+    },
 }
 
 local spawn_candidates = {}
