@@ -19,144 +19,131 @@
     USA
 ]]
 
-local S = core.get_translator("spawn")
+-- Definition of /spawn moved to cmd_alias
 
-local POS_ORIGIN = { x = 37, y = 18, z = -42 }
-local POS_GRAPEHILLS = { x = -3299, y = 19, z = 1135 }
+local S = core.get_translator("static_spawn")
 
--- Dynamic, teleport by static_spawn
-core.register_chatcommand("spawn", {
-    description = S("Teleport to the spawn point"),
-    privs = {
-        home = true
+local default_spawn = "grapehills"
+local locations = {
+    origin = {
+        name = S("Origin"),
+        pos = vector.new(37, 18, -42),
+        yaw = 0,
+        newplayers_spawn = false,
     },
-    func = function(name)
-        local player = core.get_player_by_name(name)
-        if not player then
-            return false, S("Player object not found.")
-        end
-
-        local spawn_pos = core.setting_get_pos("static_spawnpoint")
-        if not spawn_pos then
-            return false, S("Spawn point not set. Consult moderators to set a proper static spawnpoint.")
-        end
-        player:set_pos(spawn_pos)
-        player:set_look_horizontal(3 * math.pi / 2)
-        player:set_look_vertical(0)
-        background_music.set_start_play_gap(name, 2)
-        background_music.decide_and_play(player, true)
-        return true, S("Teleported to Spawn!")
-    end
-})
-
-core.register_on_newplayer(function(player)
-    player:set_look_horizontal(3 * math.pi / 2)
-end)
-
--- opt-in choice
---[[
-core.register_chatcommand("spawn", {
-    description = S("Teleport to the spawn point, or opt-in to the new spawn"),
-    params = "[set grapehills|set origin]",
-    privs = {
-        home = true,
+    grapehills = {
+        name = S("Grape Hills"),
+        pos = vector.new(-3299, 19, 1135),
+        yaw = 3 * math.pi / 2,
+        newplayers_spawn = true,
     },
-    func = function(name, params)
-        local player = core.get_player_by_name(name)
-        if not player then
-            return false, S("Player object not found.")
-        end
+}
 
-        local meta = player:get_meta()
-        local spawn_choice = meta:get_string("static_spawn_choice")
-
-        if params ~= "" then
-            if params == "set grapehills" then
-                meta:set_string("static_spawn_choice", "grapehills")
-                return true, S("Spawn choice set to @1. Run /spawn again to teleport.", S("Grape Hills"))
-            elseif params == "set origin" then
-                meta:set_string("static_spawn_choice", "origin")
-                return true, S("Spawn choice set to @1. Run /spawn again to teleport.", S("Origin"))
-            else
-                return false, S("Invalid parameter. Only the following are allowed: @1.",
-                    "set grapehills / set origin")
-            end
-        end
-
-        local spawn_pos = POS_ORIGIN
-        local spawn_desc = S("Origin")
-        if spawn_choice == "grapehills" then
-            spawn_pos = POS_GRAPEHILLS
-            spawn_desc = S("Grape Hills")
-        end
-
-        player:set_pos(spawn_pos)
-        background_music.set_start_play_gap(name, 2)
-        background_music.decide_and_play(player, true)
-        return true, S("Teleported to @1!", spawn_desc)
-    end
-})
-]]
-
-core.register_chatcommand("setspawn", {
-    description = S("Override the static spawnpoint"),
-    privs = {
-        server = true
-    },
-    param = "[<pos>]",
-    func = function(name, param)
-        if param == "" then
+local spawn_candidates = {}
+for command, def in pairs(locations) do
+    core.register_chatcommand(command, {
+        description = S("Teleport to @1", def.name),
+        privs = { home = true },
+        func = function(name)
             local player = core.get_player_by_name(name)
             if not player then
-                return false, S("Player object not found.")
+                return false, S("Player not online!")
             end
-            param = core.pos_to_string(player:get_pos(), 0)
+
+            player:set_pos(def.pos)
+            player:set_look_horizontal(def.yaw)
+
+            background_music.set_start_play_gap(name, 2)
+            background_music.decide_and_play(player, true)
+
+            return true, S("Teleported to @1!", def.name)
+        end
+    })
+
+    if def.newplayers_spawn then
+        spawn_candidates[#spawn_candidates + 1] = command
+    end
+end
+
+assert(locations[default_spawn], "default_spawn not in locations!")
+assert(#spawn_candidates > 0, "No newcomers spawn candidates!")
+
+-- Never use engine spawn
+core.settings:set("static_spawnpoint", "")
+core.settings:set("engine_spawn", "false")
+
+function spawn.get_default_pos()
+    return locations[default_spawn].pos
+end
+
+local get_newplayer_spawn_candidate
+
+if core.get_modpath("centralauth") then
+    get_newplayer_spawn_candidate = function(name)
+        local gu = centralauth.get_global_user_by_name(name)
+        local index
+
+        if gu then
+            index = gu.id % #spawn_candidates + 1
         else
-            local pos = core.string_to_pos(param)
-            if not pos then
-                return false, S("Invalid position given.")
-            end
-            param = core.pos_to_string(pos)
+            -- This should not happen, but just in case
+            core.log("warning",
+                "[static_spawn] CentralAuth not returning a valid global user for " .. name ..
+                ", using pure randomness.")
+            index = math.random(#spawn_candidates)
         end
 
-        core.settings:set("static_spawnpoint", param)
-
-        return true, S("Static spawnpoint set to @1.", param)
+        return spawn_candidates[index]
     end
-})
+else
+    get_newplayer_spawn_candidate = function()
+        return spawn_candidates[math.random(#spawn_candidates)]
+    end
+end
 
-core.register_chatcommand("origin", {
-    description = S("Teleport to Origin"),
-    privs = {
-        home = true
-    },
-    func = function(name)
-        local player = core.get_player_by_name(name)
-        if not player then
-            return false, S("Player object not found.")
+local function delayed_message(name, spawn_choice)
+    if not core.get_player_by_name(name) then
+        return
+    end
+
+    core.chat_send_player(name, core.colorize("#FFD700",
+        S("You have been assigned to spawn point: @1. Use /@2 to come back.",
+            locations[spawn_choice].name, spawn_choice)))
+end
+
+spawn.register_on_spawn(function(player, is_new)
+    local name = player:get_player_name()
+    local meta = player:get_meta()
+    local spawn_choice
+
+    -- If the player is new, assign a spawn from the pool of candidates
+    if is_new then
+        spawn_choice = get_newplayer_spawn_candidate(name)
+        meta:set_string("twi_spawn_choice", spawn_choice)
+    else
+        spawn_choice = meta:get_string("twi_spawn_choice")
+
+        if spawn_choice == "" or not locations[spawn_choice] then
+            spawn_choice = default_spawn
+            meta:set_string("twi_spawn_choice", spawn_choice)
         end
-
-        player:set_pos({ x = 37, y = 18, z = -42 })
-        background_music.set_start_play_gap(name, 2)
-        background_music.decide_and_play(player, true)
-        return true, S("Teleported to @1!", S("Origin"))
     end
-})
 
-core.register_chatcommand("grapehills", {
-    description = S("Teleport to Grape Hills"),
-    privs = {
-        home = true
-    },
-    func = function(name)
-        local player = core.get_player_by_name(name)
-        if not player then
-            return false, S("Player object not found.")
-        end
+    local def = locations[spawn_choice]
 
-        player:set_pos({ x = -3292, y = 19, z = 1027 })
-        background_music.set_start_play_gap(name, 2)
-        background_music.decide_and_play(player, true)
-        return true, S("Teleported to @1!", S("Grape Hills"))
+    if is_new then
+        core.after(0, core.chat_send_all, "*** " .. S("@1 spawns at @2.", name, def.name))
     end
-})
+
+    player:set_pos(def.pos)
+    player:set_look_horizontal(def.yaw)
+
+    background_music.set_start_play_gap(name, 2)
+    background_music.decide_and_play(player, true)
+
+    if is_new and #spawn_candidates > 1 then
+        core.after(1, delayed_message, name, spawn_choice)
+    end
+
+    return true
+end)

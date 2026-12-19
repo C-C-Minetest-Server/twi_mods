@@ -1,11 +1,10 @@
 # textdomain: static_spawn
 
 ##[ init.lua ]##
-Teleport to spawnpoint=
-Player object not found.=
-Spawn point not set. Consult moderators to set a proper static spawnpoint.=
-Teleported to Spawn!=
-Override the static spawnpoint=
-Invalid position given.=
-Static spawnpoint set to @1.=
-Tips! Put a slash (/) before "spawn" (i.e. /spawn) to teleport back Spawn instantly.=
+Origin=
+Grape Hills=
+Solatio=
+Teleport to @1=
+Player not online!=
+Teleported to @1!=
+You have been assigned to spawn point: @1. Use /@2 to come back.=

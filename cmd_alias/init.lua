@@ -25,6 +25,8 @@
 local S = core.get_translator("cmd_alias")
 
 local cmd_alias = {
+    spawn     = "grapehills",
+
     ca        = "centralauth",
     d         = "day",
     doc       = "helpform",
