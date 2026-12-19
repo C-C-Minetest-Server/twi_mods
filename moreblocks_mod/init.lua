@@ -60,3 +60,13 @@ for _, name in ipairs(nodes) do
 		groups = groups
 	})
 end
+
+-- Keep the old 1-in-a-batch copper patina recipe to not upset factories
+core.register_craft({
+	type = "shapeless",
+	output = "moreblocks:copperpatina",
+	recipe = { "group:water_bucket", "default:copperblock" },
+	replacements = {
+		{ "group:water_bucket", "bucket:bucket_empty" }
+	}
+})
